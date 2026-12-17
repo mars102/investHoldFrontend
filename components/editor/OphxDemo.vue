@@ -136,210 +136,249 @@
       {{ error }}
     </p>
 
-    <div class="grid gap-4 xl:grid-cols-[240px_1fr_300px]">
-      <!-- Left sidebar: code links + hints -->
-      <aside class="space-y-4">
-        <section
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
-        >
-          <div class="flex flex-wrap gap-1.5">
-            <a
-              href="https://www.npmjs.com/package/@phenix1024/editor"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-500/50 dark:hover:text-red-400"
-            >
-              <svg viewBox="0 0 24 24" class="h-3.5 w-3.5 text-[#cb3837]" fill="currentColor" aria-hidden="true">
-                <path d="M0 7.33h24v8h-12v1.34H6.67v-1.34H0v-8zm1.33 6.67h2.67v-4h1.33v4h1.34V8.67H1.33V14zm6.67-5.33V16h2.67v-1.33h2.66V8.67H8zm2.67 1.33H12v2.67h-1.33V10zm4-1.33V14h2.66v-4H20v4h1.33v-4h1.34v4H24V8.67h-9.33z" />
-              </svg>
-              @phenix1024/editor
-            </a>
-            <a
-              href="https://github.com/mars102/pluginEditor"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-400 dark:hover:border-gray-500 dark:hover:text-white"
-            >
-              <svg viewBox="0 0 16 16" class="h-3.5 w-3.5" fill="currentColor" aria-hidden="true">
-                <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
-              </svg>
-              mars102/pluginEditor
-            </a>
-          </div>
-        </section>
-
-        <section
-          class="rounded-xl border border-gray-200 bg-white p-4 text-xs text-gray-600 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-400"
-        >
-          <h3 class="mb-2 text-sm font-bold text-gray-900 dark:text-white">
-            {{ s.hints }}
-          </h3>
-          <ul class="list-disc space-y-1 pl-4">
-            <li v-for="(hint, i) in s.hintsList" :key="i" v-html="hint"></li>
-          </ul>
-        </section>
-
-        <section
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
-        >
-          <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-gray-900 dark:text-white">
-              {{ s.fields }}
-            </h3>
-            <span class="text-xs text-gray-400">{{ fields.length }}</span>
-          </div>
-
-          <p
-            v-if="!fields.length"
-            class="text-xs text-gray-500 dark:text-gray-400"
-            v-html="s.fieldsEmpty"
-          ></p>
-          <ul v-else class="max-h-64 space-y-1.5 overflow-y-auto">
-            <li
-              v-for="f in fields"
-              :key="f.id"
-              class="flex items-center gap-2 text-xs"
-            >
-              <span
-                class="h-2 w-2 shrink-0 rounded-full"
-                :class="
-                  f.value.trim()
-                    ? 'bg-emerald-500'
-                    : f.required
-                      ? 'bg-red-500'
-                      : 'bg-gray-300 dark:bg-gray-600'
-                "
-              />
-              <span class="shrink-0 font-mono text-gray-400">{{ f.id }}</span>
-              <span class="truncate text-gray-700 dark:text-gray-300">{{
-                f.label || "—"
-              }}</span>
-              <span
-                class="ml-auto max-w-[45%] truncate text-gray-900 dark:text-white"
-                :title="f.value"
-              >
-                {{ f.value || s.fieldEmpty }}
-              </span>
-            </li>
-          </ul>
-
-          <div class="mt-3 grid gap-2">
-            <UButton
-              size="sm"
-              color="gray"
-              variant="soft"
-              icon="i-heroicons-squares-plus"
-              block
-              :disabled="mode !== 'edit'"
-              :title="mode !== 'edit' ? s.convertDisabledHint : undefined"
-              @click="convertFields"
-            >
-              {{ s.convertFields }}
-            </UButton>
-            <UButton
-              v-if="fields.length && mode === 'edit'"
-              size="sm"
-              color="gray"
-              variant="soft"
-              icon="i-heroicons-clipboard-document-list"
-              block
-              @click="setMode('fill')"
-            >
-              {{ s.goFill }}
-            </UButton>
-            <UButton
-              size="sm"
-              color="gray"
-              variant="soft"
-              icon="i-heroicons-clipboard-document-check"
-              block
-              @click="checkRequired"
-            >
-              {{ s.checkRequired }}
-            </UButton>
-          </div>
-          <p
-            v-if="fieldsMessage"
-            class="mt-2 text-xs"
-            :class="
-              fieldsMessageIsError
-                ? 'text-red-600 dark:text-red-400'
-                : 'text-emerald-600 dark:text-emerald-400'
-            "
-          >
-            {{ fieldsMessage }}
-          </p>
-        </section>
-      </aside>
-
+    <div class="flex gap-4">
       <!-- Editor -->
-      <div class="min-w-0">
+      <div class="min-w-0 flex-1">
         <div ref="toolbarEl"></div>
         <div ref="editorEl"></div>
       </div>
 
-      <!-- Right sidebar: CSS + templates + fields -->
-      <aside class="space-y-4">
-        <section
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
+      <!-- Right panel -->
+      <aside
+        class="flex shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-all dark:border-gray-800 dark:bg-gray-900"
+        :class="panelCollapsed ? 'w-12' : 'w-80'"
+      >
+        <div
+          class="flex flex-col gap-1 border-b border-gray-200 p-1.5 dark:border-gray-800"
         >
-          <h3 class="mb-2 text-sm font-bold text-gray-900 dark:text-white">
-            {{ s.themeLabel }}
-          </h3>
-          <USelect
-            :model-value="activeThemeId"
-            :options="themeOptions"
-            :disabled="isUsingImportedStyles"
-            size="sm"
-            class="w-full"
-            @update:model-value="onThemeSelect"
-          />
-        </section>
-        <section
-          class="rounded-xl border border-gray-200 bg-white p-4 dark:border-gray-800 dark:bg-gray-900"
-        >
-          <div class="mb-3 flex items-center justify-between">
-            <h3 class="text-sm font-bold text-gray-900 dark:text-white">
-              {{ s.templates }}
-            </h3>
-            <span class="text-xs text-gray-400">{{
-              DOCUMENT_TEMPLATES.length
-            }}</span>
-          </div>
-          <ul class="space-y-1">
-            <li v-for="t in DOCUMENT_TEMPLATES" :key="t.id">
-              <button
-                type="button"
-                class="group flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-cyan-50 dark:hover:bg-cyan-500/10"
-                :class="
-                  activeTemplateId === t.id
-                    ? 'bg-cyan-50 dark:bg-cyan-500/10'
-                    : ''
-                "
-                @click="loadTemplate(t)"
-              >
-                <UIcon
-                  :name="t.icon"
-                  class="mt-0.5 h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400"
-                />
-                <span class="min-w-0">
-                  <span
-                    class="block text-xs font-semibold text-gray-900 group-hover:text-cyan-700 dark:text-white dark:group-hover:text-cyan-300"
-                    >{{ t.title }}</span
-                  >
-                  <span
-                    class="block text-[11px] leading-snug text-gray-500 dark:text-gray-400"
-                    >{{ t.description }}</span
-                  >
-                </span>
-              </button>
-            </li>
-          </ul>
-          <p class="mt-3 text-[11px] leading-snug text-gray-400">
-            {{ s.templateHint }}
-          </p>
-        </section>
+          <button
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
+            :title="panelCollapsed ? s.expandPanel : s.collapsePanel"
+            :aria-label="panelCollapsed ? s.expandPanel : s.collapsePanel"
+            @click="togglePanel"
+          >
+            <UIcon
+              :name="panelCollapsed ? 'i-heroicons-chevron-double-left' : 'i-heroicons-chevron-double-right'"
+              class="h-4 w-4"
+            />
+          </button>
+          <button
+            v-for="tab in panelTabs"
+            :key="tab.id"
+            type="button"
+            class="flex h-8 w-8 items-center justify-center rounded-md"
+            :class="
+              activeTab === tab.id
+                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
+            "
+            :title="tab.title"
+            :aria-label="tab.title"
+            @click="selectTab(tab.id)"
+          >
+            <UIcon :name="tab.icon" class="h-4 w-4" />
+          </button>
+        </div>
 
+        <div v-if="!panelCollapsed" class="flex-1 overflow-y-auto p-4">
+          <div v-if="activeTab === 'structure'" class="space-y-1">
+            <button
+              v-for="h in headings"
+              :key="h.pos"
+              type="button"
+              class="block w-full truncate rounded px-2 py-1 text-left text-xs text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
+              :style="{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }"
+              @click="jumpToHeading(h.pos)"
+            >
+              {{ h.text }}
+            </button>
+          </div>
+
+          <div v-else-if="activeTab === 'props'" class="space-y-4">
+            <div>
+              <span
+                class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500"
+                >{{ s.themeLabel }}</span
+              >
+              <USelect
+                :model-value="activeThemeId"
+                :options="themeOptions"
+                :disabled="isUsingImportedStyles"
+                size="sm"
+                class="w-full"
+                @update:model-value="onThemeSelect"
+              />
+            </div>
+            <p class="text-xs text-gray-500 dark:text-gray-400">
+              {{ s.docNameLabel }}: {{ doc.filename || s.untitled }}
+            </p>
+            <div class="flex flex-wrap gap-1.5">
+              <a
+                href="https://www.npmjs.com/package/@phenix1024/editor"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-500/50 dark:hover:text-red-400"
+              >
+                @phenix1024/editor
+              </a>
+              <a
+                href="https://github.com/mars102/pluginEditor"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-400 dark:hover:border-gray-500 dark:hover:text-white"
+              >
+                mars102/pluginEditor
+              </a>
+            </div>
+          </div>
+
+          <div
+            v-else-if="activeTab === 'glossary'"
+            class="text-xs text-gray-500 dark:text-gray-400"
+          >
+            {{ s.glossaryEmpty }}
+          </div>
+
+          <div
+            v-else-if="activeTab === 'keys'"
+            class="text-xs text-gray-600 dark:text-gray-400"
+          >
+            <ul class="list-disc space-y-1 pl-4">
+              <li v-for="(hint, i) in s.hintsList" :key="i" v-html="hint"></li>
+            </ul>
+          </div>
+
+          <div v-else class="space-y-4">
+
+            <div class="mb-3 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-gray-900 dark:text-white">
+                {{ s.templates }}
+              </h3>
+              <span class="text-xs text-gray-400">{{
+                DOCUMENT_TEMPLATES.length
+              }}</span>
+            </div>
+            <ul class="space-y-1">
+              <li v-for="t in DOCUMENT_TEMPLATES" :key="t.id">
+                <button
+                  type="button"
+                  class="group flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-cyan-50 dark:hover:bg-cyan-500/10"
+                  :class="
+                    activeTemplateId === t.id
+                      ? 'bg-cyan-50 dark:bg-cyan-500/10'
+                      : ''
+                  "
+                  @click="loadTemplate(t)"
+                >
+                  <UIcon
+                    :name="t.icon"
+                    class="mt-0.5 h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400"
+                  />
+                  <span class="min-w-0">
+                    <span
+                      class="block text-xs font-semibold text-gray-900 group-hover:text-cyan-700 dark:text-white dark:group-hover:text-cyan-300"
+                      >{{ t.title }}</span
+                    >
+                    <span
+                      class="block text-[11px] leading-snug text-gray-500 dark:text-gray-400"
+                      >{{ t.description }}</span
+                    >
+                  </span>
+                </button>
+              </li>
+            </ul>
+            <p class="mt-3 text-[11px] leading-snug text-gray-400">
+              {{ s.templateHint }}
+            </p>
+
+            <div class="mb-3 flex items-center justify-between">
+              <h3 class="text-sm font-bold text-gray-900 dark:text-white">
+                {{ s.fields }}
+              </h3>
+              <span class="text-xs text-gray-400">{{ fields.length }}</span>
+            </div>
+            <p
+              v-if="!fields.length"
+              class="text-xs text-gray-500 dark:text-gray-400"
+              v-html="s.fieldsEmpty"
+            ></p>
+            <ul v-else class="max-h-64 space-y-1.5 overflow-y-auto">
+              <li
+                v-for="f in fields"
+                :key="f.id"
+                class="flex items-center gap-2 text-xs"
+              >
+                <span
+                  class="h-2 w-2 shrink-0 rounded-full"
+                  :class="
+                    f.value.trim()
+                      ? 'bg-emerald-500'
+                      : f.required
+                        ? 'bg-red-500'
+                        : 'bg-gray-300 dark:bg-gray-600'
+                  "
+                />
+                <span class="shrink-0 font-mono text-gray-400">{{ f.id }}</span>
+                <span class="truncate text-gray-700 dark:text-gray-300">{{
+                  f.label || "—"
+                }}</span>
+                <span
+                  class="ml-auto max-w-[45%] truncate text-gray-900 dark:text-white"
+                  :title="f.value"
+                >
+                  {{ f.value || s.fieldEmpty }}
+                </span>
+              </li>
+            </ul>
+            <div class="mt-3 grid gap-2">
+              <UButton
+                size="sm"
+                color="gray"
+                variant="soft"
+                icon="i-heroicons-squares-plus"
+                block
+                :disabled="mode !== 'edit'"
+                :title="mode !== 'edit' ? s.convertDisabledHint : undefined"
+                @click="convertFields"
+              >
+                {{ s.convertFields }}
+              </UButton>
+              <UButton
+                v-if="fields.length && mode === 'edit'"
+                size="sm"
+                color="gray"
+                variant="soft"
+                icon="i-heroicons-clipboard-document-list"
+                block
+                @click="setMode('fill')"
+              >
+                {{ s.goFill }}
+              </UButton>
+              <UButton
+                size="sm"
+                color="gray"
+                variant="soft"
+                icon="i-heroicons-clipboard-document-check"
+                block
+                @click="checkRequired"
+              >
+                {{ s.checkRequired }}
+              </UButton>
+            </div>
+            <p
+              v-if="fieldsMessage"
+              class="mt-2 text-xs"
+              :class="
+                fieldsMessageIsError
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-emerald-600 dark:text-emerald-400'
+              "
+            >
+              {{ fieldsMessage }}
+            </p>
+          </div>
+        </div>
       </aside>
     </div>
   </div>
@@ -399,6 +438,51 @@ const modeOptions = computed<
 const themeOptions = computed(() =>
   DOCUMENT_THEMES.map((t) => ({ label: t.label[lang.value], value: t.id })),
 );
+
+type PanelTab = "structure" | "props" | "glossary" | "keys" | "templates";
+const activeTab = ref<PanelTab>("structure");
+const panelCollapsed = ref(false);
+
+const headings = ref<{ level: number; text: string; pos: number }[]>([]);
+
+function refreshHeadings(): void {
+  if (!editor) {
+    headings.value = [];
+    return;
+  }
+  const result: { level: number; text: string; pos: number }[] = [];
+  editor.editor.state.doc.descendants((node, pos) => {
+    if (node.type.name === "heading") {
+      const text = node.textContent.trim();
+      if (text) {
+        result.push({ level: Number(node.attrs.level) || 2, text, pos });
+      }
+    }
+  });
+  headings.value = result;
+}
+
+function jumpToHeading(pos: number): void {
+  if (!editor) return;
+  editor.editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
+}
+
+function selectTab(tab: PanelTab): void {
+  panelCollapsed.value = false;
+  activeTab.value = tab;
+}
+
+function togglePanel(): void {
+  panelCollapsed.value = !panelCollapsed.value;
+}
+
+const panelTabs = computed(() => [
+  { id: "structure" as PanelTab, title: s.value.contents, icon: "i-heroicons-bars-3-bottom-left" },
+  { id: "props" as PanelTab, title: s.value.properties, icon: "i-heroicons-adjustments-horizontal" },
+  { id: "glossary" as PanelTab, title: s.value.glossary, icon: "i-heroicons-book-open" },
+  { id: "keys" as PanelTab, title: s.value.keys, icon: "i-heroicons-command-line" },
+  { id: "templates" as PanelTab, title: s.value.templates, icon: "i-heroicons-document-duplicate" },
+]);
 
 const DEMO_CONTENT = `
 <h1>Договор поставки № ____</h1>
@@ -535,6 +619,7 @@ function refreshDerived() {
   const text = editor.getText().trim();
   stats.chars = text.length;
   stats.words = text ? text.split(/\s+/).length : 0;
+  refreshHeadings();
 }
 
 const saveDraft = useDebounceFn(() => {

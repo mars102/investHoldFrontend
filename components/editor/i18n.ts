@@ -24,6 +24,13 @@ export interface DemoStrings {
   languageLabel: string
   templates: string
   templateHint: string
+  contents: string
+  properties: string
+  glossary: string
+  keys: string
+  glossaryEmpty: string
+  expandPanel: string
+  collapsePanel: string
   fields: string
   fieldsEmpty: string
   fieldEmpty: string
@@ -82,6 +89,13 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     languageLabel: 'Language',
     templates: 'Templates',
     templateHint: 'A template opens in Fill mode. These are simplified samples: review the text with a lawyer before signing.',
+    contents: 'Contents',
+    properties: 'Properties',
+    glossary: 'Glossary',
+    keys: 'Keys',
+    glossaryEmpty: 'The glossary will appear here after the feature is implemented.',
+    expandPanel: 'Expand panel',
+    collapsePanel: 'Collapse panel',
     fields: 'Template fields',
     fieldsEmpty: 'No fields yet. Type <code class="rounded bg-gray-100 px-1 dark:bg-gray-800">____</code> where you need a fill-in and press the button below.',
     fieldEmpty: 'empty',
@@ -138,6 +152,13 @@ export const STRINGS: Record<DemoLang, DemoStrings> = {
     languageLabel: 'Язык',
     templates: 'Шаблоны',
     templateHint: 'Шаблон открывается в режиме «Заполнение». Это упрощённые образцы: перед подписанием проверьте текст с юристом.',
+    contents: 'Содержание',
+    properties: 'Свойства',
+    glossary: 'Глоссарий',
+    keys: 'Клавиши',
+    glossaryEmpty: 'Глоссарий появится здесь после реализации функции.',
+    expandPanel: 'Развернуть панель',
+    collapsePanel: 'Свернуть панель',
     fields: 'Поля шаблона',
     fieldsEmpty: 'Полей пока нет. Напишите в тексте <code class="rounded bg-gray-100 px-1 dark:bg-gray-800">____</code> на месте, которое нужно заполнить, и нажмите кнопку ниже.',
     fieldEmpty: 'пусто',
