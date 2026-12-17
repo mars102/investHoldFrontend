@@ -1,855 +1,405 @@
 <template>
-  <div
-    class="relative"
-    @dragover.prevent="onDragOver"
-    @dragleave.self="dragOver = false"
-    @drop.prevent="onDrop"
-  >
-    <!-- Drop overlay -->
-    <div
-      v-if="dragOver"
-      class="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-cyan-500/10 backdrop-blur-[1px]"
-    >
-      <div
-        class="rounded-2xl border-2 border-dashed border-cyan-500 bg-white px-8 py-6 text-center shadow-xl dark:bg-gray-900"
-      >
-        <UIcon
-          name="i-heroicons-document-arrow-up"
-          class="mx-auto h-10 w-10 text-cyan-500"
-        />
-        <p class="mt-2 font-semibold text-gray-900 dark:text-white">
-          {{ s.dropHint }}
-        </p>
+  <div class="demo" @dragover.prevent @drop.prevent="openFile($event.dataTransfer?.files[0])">
+    <header class="file-bar">
+      <div class="brand">
+        <div class="logo"><b>o</b><strong>ophx<span>/editor</span></strong></div>
+        <div class="links">
+          <a href="https://github.com/ophx/OphxEdit" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          <a href="https://www.npmjs.com/package/@phenix1024/editor" target="_blank" rel="noopener noreferrer">npm ↗</a>
+        </div>
       </div>
+      <div class="document" :data-state="draftState">
+        <input v-model="filename" class="name" :title="filename" :aria-label="s.docNameLabel" :placeholder="s.untitled" @input="queueDraft" />
+        <small role="status">{{ draftLabel }}</small>
+      </div>
+      <div class="actions">
+        <div class="switch" role="group" :aria-label="s.languageLabel">
+          <button v-for="code in languages" :key="code" :aria-pressed="lang === code"
+            @click="switchLanguage(code)">{{ code.toUpperCase() }}</button>
+        </div>
+        <button class="open" :disabled="busy" @click="picker?.click()">{{ lang === 'ru' ? 'Загрузить .ophx' : s.openOphx }}</button>
+        <div class="switch modes" role="group" :aria-label="s.modeLabel">
+          <button v-for="item in modes" :key="item.id" :aria-pressed="mode === item.id"
+            :disabled="busy" :title="item.hint" @click="editor.setMode(item.id)">{{ item.label }}</button>
+        </div>
+        <button class="download" :disabled="busy" @click="download">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M7 1h2v9h3l-4 4-4-4h3z"/></svg>
+          {{ lang === 'ru' ? 'Сохранить .ophx' : 'Save .ophx' }}
+        </button>
+      </div>
+      <input ref="picker" hidden type="file" accept=".ophx" @change="pickFile" />
+    </header>
+
+    <div v-if="error" class="notice" role="alert">
+      {{ error }} <button aria-label="Close" @click="error = ''">×</button>
     </div>
 
-    <!-- Header -->
-    <div class="mb-4">
-      <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-        <div class="flex min-w-[180px] flex-1 items-center gap-2">
-          <UIcon
-            name="i-heroicons-document-text"
-            class="h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400"
-          />
-          <div class="min-w-0 flex-1">
-            <input
-              v-model="doc.filename"
-              class="w-full rounded-md border border-transparent bg-transparent px-1.5 py-0.5 text-base font-bold text-gray-900 hover:border-gray-200 focus:border-emerald-400 focus:outline-none dark:text-white dark:hover:border-gray-700"
-              :aria-label="s.docNameLabel"
-              :placeholder="s.untitled"
-            />
-            <p
-              class="truncate text-[11px] leading-tight text-gray-500 dark:text-gray-400"
-            >
-              {{ s.words(stats.words) }} · {{ stats.chars }} {{ s.charsLabel }}
-              <span v-if="savedAt">
-                · {{ s.draftSaved }} {{ savedAtLabel }}</span
-              >
-              <span v-if="isUsingImportedStyles">
-                · {{ s.stylesFromFile }}: {{ styleCount }}</span
-              >
-            </p>
-          </div>
-        </div>
-
-        <div
-          class="inline-flex items-center overflow-hidden rounded-md border border-gray-200 dark:border-gray-700"
-          role="radiogroup"
-          :aria-label="s.languageLabel"
-        >
-          <button
-            v-for="l in LANGS"
-            :key="l"
-            type="button"
-            role="radio"
-            :aria-checked="lang === l"
-            class="px-2.5 py-1.5 text-xs font-semibold uppercase transition-colors"
-            :class="
-              lang === l
-                ? 'bg-emerald-500 text-white'
-                : 'bg-transparent text-gray-600 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800'
-            "
-            @click="setLang(l)"
-          >
-            {{ l }}
-          </button>
-        </div>
-
-        <UButtonGroup
-          orientation="horizontal"
-          role="radiogroup"
-          :aria-label="s.modeLabel"
-        >
-          <UButton
-            v-for="option in modeOptions"
-            :key="option.value"
-            :icon="option.icon"
-            :color="mode === option.value ? 'primary' : 'gray'"
-            :variant="mode === option.value ? 'solid' : 'soft'"
-            :title="option.hint"
-            role="radio"
-            :aria-checked="mode === option.value"
-            @click="setMode(option.value)"
-          >
-            {{ option.label }}
-          </UButton>
-        </UButtonGroup>
-
-        <UButton
-          color="gray"
-          variant="soft"
-          icon="i-heroicons-document-plus"
-          @click="newDocument"
-          >{{ s.newDocument }}</UButton
-        >
-        <UButton
-          color="gray"
-          variant="soft"
-          icon="i-heroicons-folder-open"
-          :loading="importing"
-          @click="fileInput?.click()"
-        >
-          {{ s.openOphx }}
-        </UButton>
-        <UButton
-          icon="i-heroicons-arrow-down-tray"
-          :loading="exporting"
-          @click="download"
-          >{{ s.downloadOphx }}</UButton
-        >
-
-        <input
-          ref="fileInput"
-          type="file"
-          accept=".ophx"
-          class="hidden"
-          @change="onFileSelected"
-        />
-      </div>
+    <div class="meta">
+      <strong>{{ lang === 'ru' ? 'Рабочая область' : 'Workspace' }}</strong>
+      <span>{{ s.words(words) }}</span>
     </div>
 
-    <p
-      v-if="error"
-      class="mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-500/10 dark:text-red-300"
-    >
-      <UIcon name="i-heroicons-exclamation-triangle" class="h-4 w-4 shrink-0" />
-      {{ error }}
-    </p>
-
-    <div class="flex gap-4">
-      <!-- Editor -->
-      <div class="min-w-0 flex-1">
-        <div ref="toolbarEl"></div>
-        <div ref="editorEl"></div>
-      </div>
-
-      <!-- Right panel -->
-      <aside
-        class="flex shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white transition-all dark:border-gray-800 dark:bg-gray-900"
-        :class="panelCollapsed ? 'w-12' : 'w-80'"
-      >
-        <div
-          class="flex flex-col gap-1 border-b border-gray-200 p-1.5 dark:border-gray-800"
-        >
-          <button
-            type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-md text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800"
-            :title="panelCollapsed ? s.expandPanel : s.collapsePanel"
-            :aria-label="panelCollapsed ? s.expandPanel : s.collapsePanel"
-            @click="togglePanel"
-          >
-            <UIcon
-              :name="panelCollapsed ? 'i-heroicons-chevron-double-left' : 'i-heroicons-chevron-double-right'"
-              class="h-4 w-4"
-            />
-          </button>
-          <button
-            v-for="tab in panelTabs"
-            :key="tab.id"
-            type="button"
-            class="flex h-8 w-8 items-center justify-center rounded-md"
-            :class="
-              activeTab === tab.id
-                ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                : 'text-gray-500 hover:bg-gray-100 dark:text-gray-400 dark:hover:bg-gray-800'
-            "
-            :title="tab.title"
-            :aria-label="tab.title"
-            @click="selectTab(tab.id)"
-          >
-            <UIcon :name="tab.icon" class="h-4 w-4" />
-          </button>
-        </div>
-
-        <div v-if="!panelCollapsed" class="flex-1 overflow-y-auto p-4">
-          <div v-if="activeTab === 'structure'" class="space-y-1">
-            <button
-              v-for="h in headings"
-              :key="h.pos"
-              type="button"
-              class="block w-full truncate rounded px-2 py-1 text-left text-xs text-gray-700 hover:bg-gray-100 dark:text-gray-300 dark:hover:bg-gray-800"
-              :style="{ paddingLeft: `${(h.level - 1) * 12 + 8}px` }"
-              @click="jumpToHeading(h.pos)"
-            >
-              {{ h.text }}
+    <div class="workspace">
+      <details ref="templates" class="templates" :open="wideTemplates" @keydown.esc="closeTemplates" @focusout="leaveTemplates">
+        <summary>{{ s.templates }} ⌄</summary>
+        <aside id="templates" :aria-label="s.templates">
+          <div class="heading"><strong>{{ s.templates }}</strong></div>
+          <div class="list">
+            <button :disabled="busy" @click="choose()">＋ {{ s.newDocument }}</button>
+            <button v-for="item in DOCUMENT_TEMPLATES" :key="item.id" :disabled="busy"
+              :aria-pressed="activeId === item.id" @click="choose(item)">
+              <UIcon :name="item.icon" size="18" />
+              <span>{{ item.title }}<small>{{ item.description }}</small></span>
             </button>
+            <p>{{ s.templateHint }}</p>
           </div>
-
-          <div v-else-if="activeTab === 'props'" class="space-y-4">
-            <div>
-              <span
-                class="mb-1 block text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500"
-                >{{ s.themeLabel }}</span
-              >
-              <USelect
-                :model-value="activeThemeId"
-                :options="themeOptions"
-                :disabled="isUsingImportedStyles"
-                size="sm"
-                class="w-full"
-                @update:model-value="onThemeSelect"
-              />
-            </div>
-            <p class="text-xs text-gray-500 dark:text-gray-400">
-              {{ s.docNameLabel }}: {{ doc.filename || s.untitled }}
-            </p>
-            <div class="flex flex-wrap gap-1.5">
-              <a
-                href="https://www.npmjs.com/package/@phenix1024/editor"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-red-300 hover:text-red-600 dark:border-gray-700 dark:text-gray-400 dark:hover:border-red-500/50 dark:hover:text-red-400"
-              >
-                @phenix1024/editor
-              </a>
-              <a
-                href="https://github.com/mars102/pluginEditor"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="inline-flex items-center gap-1.5 rounded-md border border-gray-200 px-2 py-0.5 text-xs font-medium text-gray-600 hover:border-gray-400 hover:text-gray-900 dark:border-gray-700 dark:text-gray-400 dark:hover:border-gray-500 dark:hover:text-white"
-              >
-                mars102/pluginEditor
-              </a>
-            </div>
-          </div>
-
-          <div
-            v-else-if="activeTab === 'glossary'"
-            class="text-xs text-gray-500 dark:text-gray-400"
-          >
-            {{ s.glossaryEmpty }}
-          </div>
-
-          <div
-            v-else-if="activeTab === 'keys'"
-            class="text-xs text-gray-600 dark:text-gray-400"
-          >
-            <ul class="list-disc space-y-1 pl-4">
-              <li v-for="(hint, i) in s.hintsList" :key="i" v-html="hint"></li>
-            </ul>
-          </div>
-
-          <div v-else class="space-y-4">
-
-            <div class="mb-3 flex items-center justify-between">
-              <h3 class="text-sm font-bold text-gray-900 dark:text-white">
-                {{ s.templates }}
-              </h3>
-              <span class="text-xs text-gray-400">{{
-                DOCUMENT_TEMPLATES.length
-              }}</span>
-            </div>
-            <ul class="space-y-1">
-              <li v-for="t in DOCUMENT_TEMPLATES" :key="t.id">
-                <button
-                  type="button"
-                  class="group flex w-full items-start gap-2.5 rounded-lg px-2 py-1.5 text-left transition-colors hover:bg-cyan-50 dark:hover:bg-cyan-500/10"
-                  :class="
-                    activeTemplateId === t.id
-                      ? 'bg-cyan-50 dark:bg-cyan-500/10'
-                      : ''
-                  "
-                  @click="loadTemplate(t)"
-                >
-                  <UIcon
-                    :name="t.icon"
-                    class="mt-0.5 h-4 w-4 shrink-0 text-cyan-600 dark:text-cyan-400"
-                  />
-                  <span class="min-w-0">
-                    <span
-                      class="block text-xs font-semibold text-gray-900 group-hover:text-cyan-700 dark:text-white dark:group-hover:text-cyan-300"
-                      >{{ t.title }}</span
-                    >
-                    <span
-                      class="block text-[11px] leading-snug text-gray-500 dark:text-gray-400"
-                      >{{ t.description }}</span
-                    >
-                  </span>
-                </button>
-              </li>
-            </ul>
-            <p class="mt-3 text-[11px] leading-snug text-gray-400">
-              {{ s.templateHint }}
-            </p>
-
-            <div class="mb-3 flex items-center justify-between">
-              <h3 class="text-sm font-bold text-gray-900 dark:text-white">
-                {{ s.fields }}
-              </h3>
-              <span class="text-xs text-gray-400">{{ fields.length }}</span>
-            </div>
-            <p
-              v-if="!fields.length"
-              class="text-xs text-gray-500 dark:text-gray-400"
-              v-html="s.fieldsEmpty"
-            ></p>
-            <ul v-else class="max-h-64 space-y-1.5 overflow-y-auto">
-              <li
-                v-for="f in fields"
-                :key="f.id"
-                class="flex items-center gap-2 text-xs"
-              >
-                <span
-                  class="h-2 w-2 shrink-0 rounded-full"
-                  :class="
-                    f.value.trim()
-                      ? 'bg-emerald-500'
-                      : f.required
-                        ? 'bg-red-500'
-                        : 'bg-gray-300 dark:bg-gray-600'
-                  "
-                />
-                <span class="shrink-0 font-mono text-gray-400">{{ f.id }}</span>
-                <span class="truncate text-gray-700 dark:text-gray-300">{{
-                  f.label || "—"
-                }}</span>
-                <span
-                  class="ml-auto max-w-[45%] truncate text-gray-900 dark:text-white"
-                  :title="f.value"
-                >
-                  {{ f.value || s.fieldEmpty }}
-                </span>
-              </li>
-            </ul>
-            <div class="mt-3 grid gap-2">
-              <UButton
-                size="sm"
-                color="gray"
-                variant="soft"
-                icon="i-heroicons-squares-plus"
-                block
-                :disabled="mode !== 'edit'"
-                :title="mode !== 'edit' ? s.convertDisabledHint : undefined"
-                @click="convertFields"
-              >
-                {{ s.convertFields }}
-              </UButton>
-              <UButton
-                v-if="fields.length && mode === 'edit'"
-                size="sm"
-                color="gray"
-                variant="soft"
-                icon="i-heroicons-clipboard-document-list"
-                block
-                @click="setMode('fill')"
-              >
-                {{ s.goFill }}
-              </UButton>
-              <UButton
-                size="sm"
-                color="gray"
-                variant="soft"
-                icon="i-heroicons-clipboard-document-check"
-                block
-                @click="checkRequired"
-              >
-                {{ s.checkRequired }}
-              </UButton>
-            </div>
-            <p
-              v-if="fieldsMessage"
-              class="mt-2 text-xs"
-              :class="
-                fieldsMessageIsError
-                  ? 'text-red-600 dark:text-red-400'
-                  : 'text-emerald-600 dark:text-emerald-400'
-              "
-            >
-              {{ fieldsMessage }}
-            </p>
-          </div>
-        </div>
-      </aside>
+        </aside>
+      </details>
+      <main class="ophx-editor-column">
+        <div ref="toolbar"></div>
+        <div ref="surface" class="ophx-document-scroll"></div>
+      </main>
+      <aside ref="panel" class="right-panel"></aside>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import {
-  OphxEditor,
-  convertUnderscoresToFields,
-  type OphxEditorMode,
-  type OphxFieldValue,
-} from "@phenix1024/editor";
-import "@phenix1024/editor/style.css";
-import { DOCUMENT_TEMPLATES, type DocumentTemplate } from "./templates";
-import {
-  DOCUMENT_THEMES,
-  themeById,
-  themesToStyles,
-  readThemeId,
-  writeThemeId,
-} from "./themes";
-import { STRINGS, readLang, writeLang, type DemoLang } from "./i18n";
+import { OphxEditor, mountPanel, mountToolbar, type OphxEditorMode } from '@phenix1024/editor'
+import '@phenix1024/editor/style.css'
+import { DOCUMENT_TEMPLATES, type DocumentTemplate } from './templates'
+import { STRINGS, readLang, writeLang } from './i18n'
 
-const DRAFT_KEY = "investhold-ophx-draft";
-const EDITABLE_KEY = "investhold-ophx-editable";
+const lang = ref(readLang())
+const s = computed(() => STRINGS[lang.value])
+const filename = ref('')
+const mode = ref<OphxEditorMode>('edit')
+const activeId = ref<string | null>(null)
+const busy = ref(true)
+const error = ref('')
+const compact = window.matchMedia('(max-width: 1000px)')
+const surface = ref<HTMLDivElement>()
+const toolbar = ref<HTMLDivElement>()
+const panel = ref<HTMLElement>()
+const picker = ref<HTMLInputElement>()
+let editor: OphxEditor
+let unmountControls: (() => void) | undefined
+let protectDraft = false
 
-const lang = ref<DemoLang>(readLang());
-const s = computed(() => STRINGS[lang.value]);
-const activeThemeId = ref<string>(readThemeId());
-const isUsingImportedStyles = ref(false);
+function mountControls() {
+  unmountControls?.()
+  const options = { locale: lang.value }
+  const removeToolbar = mountToolbar(toolbar.value!, editor.editor, options)
+  const removePanel = mountPanel(panel.value!, editor.editor, options)
+  unmountControls = () => { removeToolbar(); removePanel() }
+  fitPanel()
+}
 
-const LANGS: DemoLang[] = ["ru", "en"];
+const languages = ['en', 'ru'] as const
+const templates = ref<HTMLDetailsElement>()
+const desktop = window.matchMedia('(min-width: 1151px)')
+const wideTemplates = ref(desktop.matches)
 
-const modeOptions = computed<
-  { value: OphxEditorMode; label: string; icon: string; hint: string }[]
->(() => [
-  {
-    value: "edit",
-    label: s.value.modeEdit,
-    icon: "i-heroicons-pencil-square",
-    hint: s.value.modeEditHint,
-  },
-  {
-    value: "fill",
-    label: s.value.modeFill,
-    icon: "i-heroicons-clipboard-document-list",
-    hint: s.value.modeFillHint,
-  },
-  {
-    value: "view",
-    label: s.value.modeView,
-    icon: "i-heroicons-eye",
-    hint: s.value.modeViewHint,
-  },
-]);
+function fitTemplates() {
+  wideTemplates.value = desktop.matches
+}
+const words = ref(0)
+const modes = computed(() => [
+  { id: 'edit', label: s.value.modeEdit, hint: s.value.modeEditHint },
+  { id: 'fill', label: s.value.modeFill, hint: s.value.modeFillHint },
+  { id: 'view', label: s.value.modeView, hint: s.value.modeViewHint },
+] as const)
+const draftState = ref<'idle' | 'pending' | 'saved' | 'failed'>('idle')
+const draftLabel = computed(() => ({
+  idle: '',
+  pending: lang.value === 'ru' ? 'Сохранение…' : 'Saving…',
+  saved: lang.value === 'ru' ? 'Сохранено локально' : 'Saved locally',
+  failed: lang.value === 'ru' ? 'Черновик не сохранён' : 'Draft not saved',
+})[draftState.value])
 
-const themeOptions = computed(() =>
-  DOCUMENT_THEMES.map((t) => ({ label: t.label[lang.value], value: t.id })),
-);
+function switchLanguage(code: typeof languages[number]) {
+  if (lang.value === code) return
+  lang.value = code
+  writeLang(code)
+  mountControls()
+}
 
-type PanelTab = "structure" | "props" | "glossary" | "keys" | "templates";
-const activeTab = ref<PanelTab>("structure");
-const panelCollapsed = ref(false);
+function updateWords() {
+  words.value = editor.getText().match(/\S+/g)?.length ?? 0
+}
 
-const headings = ref<{ level: number; text: string; pos: number }[]>([]);
+function closeTemplates() {
+  if (!wideTemplates.value && templates.value) templates.value.open = false
+}
 
-function refreshHeadings(): void {
-  if (!editor) {
-    headings.value = [];
-    return;
+function leaveTemplates(event: FocusEvent) {
+  if (event.relatedTarget && !templates.value?.contains(event.relatedTarget as Node)) closeTemplates()
+}
+
+function outsideTemplates(event: PointerEvent) {
+  if (templates.value?.open && !templates.value.contains(event.target as Node)) closeTemplates()
+}
+
+function canReplace() {
+  return !(protectDraft || editor.isDirty) || window.confirm(lang.value === 'ru'
+    ? 'Заменить текущий документ? Несохранённые изменения будут потеряны.'
+    : 'Replace the current document? Unsaved changes will be lost.')
+}
+
+function choose(item?: DocumentTemplate) {
+  if (!canReplace()) return
+  closeTemplates()
+  const name = item?.title ?? s.value.newDocumentName
+  editor.setContent(item?.html ?? '<p></p>', {
+    title: name, filename: name, bodyContentEditable: item ? 'false' : undefined,
+  })
+  editor.setMode(item ? 'fill' : 'edit')
+  finishOpen(name, item?.id)
+}
+
+function finishOpen(name: string, id?: string) {
+  filename.value = name
+  activeId.value = id ?? null
+  mode.value = editor.mode
+  error.value = ''
+  protectDraft = false
+  editor.markSaved()
+  surface.value!.scrollTop = 0
+  updateWords()
+  editor.focus('start')
+  queueDraft()
+}
+
+function pickFile(event: Event) {
+  const input = event.target as HTMLInputElement
+  const file = input.files?.[0]
+  input.value = ''
+  openFile(file)
+}
+
+async function openFile(file?: File) {
+  if (!file || busy.value) return
+  if (!/\.ophx$/i.test(file.name)) {
+    error.value = s.value.notOphx(file.name)
+    return
   }
-  const result: { level: number; text: string; pos: number }[] = [];
-  editor.editor.state.doc.descendants((node, pos) => {
-    if (node.type.name === "heading") {
-      const text = node.textContent.trim();
-      if (text) {
-        result.push({ level: Number(node.attrs.level) || 2, text, pos });
-      }
-    }
-  });
-  headings.value = result;
-}
-
-function jumpToHeading(pos: number): void {
-  if (!editor) return;
-  editor.editor.chain().focus().setTextSelection(pos).scrollIntoView().run();
-}
-
-function selectTab(tab: PanelTab): void {
-  panelCollapsed.value = false;
-  activeTab.value = tab;
-}
-
-function togglePanel(): void {
-  panelCollapsed.value = !panelCollapsed.value;
-}
-
-const panelTabs = computed(() => [
-  { id: "structure" as PanelTab, title: s.value.contents, icon: "i-heroicons-bars-3-bottom-left" },
-  { id: "props" as PanelTab, title: s.value.properties, icon: "i-heroicons-adjustments-horizontal" },
-  { id: "glossary" as PanelTab, title: s.value.glossary, icon: "i-heroicons-book-open" },
-  { id: "keys" as PanelTab, title: s.value.keys, icon: "i-heroicons-command-line" },
-  { id: "templates" as PanelTab, title: s.value.templates, icon: "i-heroicons-document-duplicate" },
-]);
-
-const DEMO_CONTENT = `
-<h1>Договор поставки № ____</h1>
-<p>г. Москва, «____» ____________ 2026 г.</p>
-<p><strong>InvestHold</strong>, именуемый в дальнейшем «Поставщик», и ____________, именуемый в дальнейшем «Покупатель», заключили настоящий договор о нижеследующем.</p>
-<h2>1. Предмет договора</h2>
-<p>Поставщик обязуется передать, а Покупатель — принять и оплатить товар согласно спецификации:</p>
-<table>
-  <tr><th>Наименование</th><th>Количество</th><th>Цена, ₽</th></tr>
-  <tr><td>Лицензия InvestHold Pro</td><td>1</td><td>12 000</td></tr>
-  <tr><td>Поддержка, 12 месяцев</td><td>1</td><td>6 000</td></tr>
-</table>
-<h2>2. Условия оплаты</h2>
-<ul>
-  <li>Предоплата 50% в течение ____ рабочих дней.</li>
-  <li>Остаток — после подписания акта.</li>
-</ul>
-<h2>3. Как попробовать редактор</h2>
-<ol>
-  <li>Нажмите «Превратить ____ в поля» справа — подчёркивания станут полями для заполнения.</li>
-  <li>Включите режим «Заполнение»: менять можно только поля, Tab переходит к следующему.</li>
-  <li>Попробуйте поиск, содержание и сворачивание разделов на панели инструментов.</li>
-  <li>Скачайте документ как .ophx и откройте его снова.</li>
-</ol>
-`;
-
-interface DocMeta {
-  filename: string;
-  title: string;
-  styles: Record<string, string>;
-  activeStylesheet: string | null;
-  bodyContentEditable?: "true" | "false";
-}
-
-const editorEl = ref<HTMLDivElement | null>(null);
-const toolbarEl = ref<HTMLDivElement | null>(null);
-const fileInput = ref<HTMLInputElement | null>(null);
-
-const doc = reactive<DocMeta>({
-  filename: "Договор поставки",
-  title: "Договор поставки",
-  styles: themesToStyles(),
-  activeStylesheet: themeById(activeThemeId.value).filename,
-});
-const fields = ref<OphxFieldValue[]>([]);
-const stats = reactive({ words: 0, chars: 0 });
-const savedAt = ref<Date | null>(null);
-const error = ref("");
-const importing = ref(false);
-const exporting = ref(false);
-const dragOver = ref(false);
-const fieldsMessage = ref("");
-const fieldsMessageIsError = ref(false);
-const mode = ref<OphxEditorMode>("edit");
-const activeTemplateId = ref<string | null>(null);
-
-const styleCount = computed(() => Object.keys(doc.styles).length);
-const savedAtLabel = computed(() =>
-  savedAt.value
-    ? savedAt.value.toLocaleTimeString(
-        lang.value === "ru" ? "ru-RU" : "en-US",
-        { hour: "2-digit", minute: "2-digit" },
-      )
-    : "",
-);
-
-// Plain variable on purpose: Vue proxies (ref/reactive) break Tiptap.
-let editor: OphxEditor | null = null;
-
-/** Rewrites a `body`-scoped document stylesheet to target the editor surface in the live preview. */
-function scopeDocumentCss(css: string): string {
-  return css.replace(/\bbody\b/g, ".ophx-editor-surface");
-}
-
-/** Applies the selected document stylesheet to the live preview. */
-function applyPreviewCss(css: string): void {
-  let styleEl = document.getElementById("ophx-doc-theme");
-  if (!styleEl) {
-    styleEl = document.createElement("style");
-    styleEl.id = "ophx-doc-theme";
-    document.head.append(styleEl);
-  }
-  styleEl.textContent = scopeDocumentCss(css);
-}
-
-function onThemeSelect(id: string): void {
-  useBuiltinTheme(id);
-}
-
-/** Switch to a built-in document theme and export its CSS as the document's own stylesheet. */
-function useBuiltinTheme(id: string): void {
-  const theme = themeById(id);
-  activeThemeId.value = theme.id;
-  writeThemeId(theme.id);
-  isUsingImportedStyles.value = false;
-  doc.styles = themesToStyles();
-  doc.activeStylesheet = theme.filename;
-  applyPreviewCss(theme.css);
-  saveDraft();
-}
-
-/** (Re)create the editor. Re-creating is how the locale changes, since it is
- *  read at construction time. */
-function createEditor(content: string): void {
-  if (!editorEl.value || !toolbarEl.value) return;
-  editor?.destroy();
-  editor = new OphxEditor({
-    element: editorEl.value,
-    toolbar: toolbarEl.value,
-    content,
-    placeholder: s.value.placeholder,
-    locale: lang.value,
-    editableStorageKey: EDITABLE_KEY,
-    onUpdate: () => {
-      refreshDerived();
-      saveDraft();
-    },
-  });
-  mode.value = editor.mode;
-  refreshDerived();
-}
-
-function setLang(next: DemoLang): void {
-  if (next === lang.value) return;
-  const html = editor?.getHTML() ?? "";
-  lang.value = next;
-  writeLang(next);
-  createEditor(html);
-}
-
-function refreshDerived() {
-  if (!editor) return;
-  fields.value = editor.getFields();
-  const text = editor.getText().trim();
-  stats.chars = text.length;
-  stats.words = text ? text.split(/\s+/).length : 0;
-  refreshHeadings();
-}
-
-const saveDraft = useDebounceFn(() => {
-  if (!editor) return;
+  if (!canReplace()) return
+  busy.value = true
+  const previous = editor.mode
   try {
-    localStorage.setItem(
-      DRAFT_KEY,
-      JSON.stringify({ html: editor.getHTML(), ...doc }),
-    );
-    savedAt.value = new Date();
-  } catch {
-    // storage full or unavailable — the editor keeps working without drafts
-  }
-}, 800);
-
-function loadDraft(): ({ html: string } & DocMeta) | null {
-  try {
-    const raw = localStorage.getItem(DRAFT_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch {
-    return null;
-  }
-}
-
-function applyDocument(html: string, meta: Partial<DocMeta>) {
-  if (!editor) return;
-  editor.setContent(html);
-  doc.filename = meta.filename || s.value.untitled;
-  doc.title = meta.title || doc.filename;
-  doc.styles = meta.styles ?? {};
-  doc.activeStylesheet = meta.activeStylesheet ?? null;
-  doc.bodyContentEditable = meta.bodyContentEditable;
-  fieldsMessage.value = "";
-  refreshDerived();
-  saveDraft();
-}
-
-function hasUserContent() {
-  return Boolean(editor && editor.getText().trim());
-}
-
-function loadTemplate(template: DocumentTemplate) {
-  if (!editor) return;
-  if (
-    hasUserContent() &&
-    !window.confirm(s.value.confirmReplace(template.title))
-  )
-    return;
-  error.value = "";
-  // bodyContentEditable 'false': the downloaded .ophx reopens in fill mode as a template
-  applyDocument(template.html, {
-    filename: template.title,
-    title: template.title,
-    bodyContentEditable: "false",
-  });
-  useBuiltinTheme(activeThemeId.value);
-  activeTemplateId.value = template.id;
-  setMode("fill");
-  fieldsMessageIsError.value = false;
-  fieldsMessage.value = s.value.templateOpened(
-    template.title,
-    fields.value.length,
-  );
-}
-
-function newDocument() {
-  error.value = "";
-  activeTemplateId.value = null;
-  applyDocument("<p></p>", { filename: s.value.newDocumentName });
-  useBuiltinTheme(activeThemeId.value);
-  setMode("edit");
-  editor?.focus("start");
-}
-
-function setMode(next: OphxEditorMode) {
-  if (!editor) return;
-  editor.setMode(next);
-  mode.value = editor.mode;
-  if (next === "fill") fieldsMessage.value = "";
-}
-
-async function openFile(file: File) {
-  error.value = "";
-  if (!file.name.toLowerCase().endsWith(".ophx")) {
-    error.value = s.value.notOphx(file.name);
-    return;
-  }
-  if (!editor) return;
-  importing.value = true;
-  try {
-    // loadOphx sets the content itself; applyDocument re-sets the same html and syncs our meta
-    const imported = await editor.loadOphx(file);
-    activeTemplateId.value = null;
-    applyDocument(imported.html, imported);
-    // The imported archive carries its own CSS: preview it and lock the theme selector.
-    isUsingImportedStyles.value = Object.keys(imported.styles).length > 0;
-    applyPreviewCss(
-      imported.activeStylesheet
-        ? (imported.styles[imported.activeStylesheet] ?? "")
-        : "",
-    );
-    // A template archive (<body contenteditable="false">) switches the editor to 'fill' by itself
-    mode.value = editor.mode;
-  } catch (e: any) {
-    error.value = s.value.openFailed(
-      file.name,
-      e?.message || s.value.corruptOrOld,
-    );
+    editor.setMode('edit')
+    const doc = await editor.loadOphx(file)
+    finishOpen(doc.filename)
+  } catch (e) {
+    editor.setMode(previous)
+    error.value = s.value.openFailed(file.name, String(e))
   } finally {
-    importing.value = false;
+    busy.value = false
   }
-}
-
-function onFileSelected(e: Event) {
-  const input = e.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  if (file) void openFile(file);
-}
-
-function onDragOver(e: DragEvent) {
-  if (e.dataTransfer?.types.includes("Files")) dragOver.value = true;
-}
-
-function onDrop(e: DragEvent) {
-  dragOver.value = false;
-  const file = e.dataTransfer?.files?.[0];
-  if (file) void openFile(file);
 }
 
 async function download() {
-  if (!editor) return;
-  error.value = "";
-  exporting.value = true;
+  if (busy.value) return
+  busy.value = true
+  const revision = editor.currentRevision
   try {
-    // The archive's inner HTML must share the outer file's basename, and both
-    // must be plain names — strip path separators and the extension if typed.
-    const filename = (doc.filename.trim() || s.value.fallbackName)
-      .replace(/[\\/:*?"<>|]/g, "_")
-      .replace(/\.ophx$/i, "");
-    await editor.downloadOphx({
-      filename,
-      title: doc.title || filename,
-      styles: doc.styles,
-      activeStylesheet: doc.activeStylesheet,
-      bodyContentEditable: doc.bodyContentEditable,
-    });
-  } catch (e: any) {
-    error.value = s.value.saveFailed(e?.message || s.value.unknownError);
+    const name = filename.value.trim().replace(/\.ophx$/i, '').replace(/[\\/:*?"<>|]/g, '_')
+    await editor.downloadOphx({ filename: name || s.value.fallbackName })
+    editor.markSaved(revision)
+    protectDraft = false
+    error.value = ''
+    queueDraft()
+  } catch (e) {
+    error.value = s.value.saveFailed(String(e))
   } finally {
-    exporting.value = false;
+    busy.value = false
   }
 }
 
-function convertFields() {
-  if (!editor) return;
-  const result = convertUnderscoresToFields(editor.getHTML());
-  fieldsMessageIsError.value = false;
-  if (!result.count) {
-    fieldsMessageIsError.value = true;
-    fieldsMessage.value = s.value.noUnderscores;
-    return;
-  }
-  editor.setContent(result.html);
-  refreshDerived();
-  saveDraft();
-  fieldsMessage.value = s.value.fieldsCreated(result.count);
+// Keep the library's archive intact, including template fields, media and styles.
+const DRAFT_KEY = 'investhold-ophx-draft'
+let draftTimer: ReturnType<typeof setTimeout>
+let generation = 0
+let wordTimer: ReturnType<typeof setTimeout>
+function queueDraft() {
+  draftState.value = 'pending'
+  clearTimeout(draftTimer)
+  const token = ++generation
+  const failed = () => { if (token === generation) draftState.value = 'failed' }
+  draftTimer = setTimeout(async () => {
+    try {
+      const file = await editor.saveOphx()
+      const reader = new FileReader()
+      reader.onerror = failed
+      reader.onload = () => {
+        if (token !== generation) return
+        try {
+          localStorage.setItem(DRAFT_KEY, JSON.stringify({
+            archive: reader.result, filename: filename.value, id: activeId.value,
+            dirty: protectDraft || editor.isDirty, mode: editor.mode,
+          }))
+          draftState.value = 'saved'
+        } catch { failed() }
+      }
+      reader.readAsDataURL(file)
+    } catch { failed() }
+  }, 800)
 }
 
-function checkRequired() {
-  if (!editor) return;
-  const missing = editor.getMissingRequiredFields();
-  fieldsMessageIsError.value = missing.length > 0;
-  fieldsMessage.value = missing.length
-    ? s.value.missingRequired(missing.map((f) => f.label || f.id).join(", "))
-    : fields.value.length
-      ? s.value.allRequiredDone
-      : s.value.noFields;
+function fitPanel() {
+  const host = panel.value
+  if (host && (host.dataset.collapsed === 'true') !== compact.matches) {
+    host.querySelector<HTMLButtonElement>('.ophx-panel__toggle')?.click()
+  }
 }
 
-onMounted(() => {
-  const draft = loadDraft();
-  createEditor(draft?.html || DEMO_CONTENT);
-
-  if (draft) {
-    doc.filename = draft.filename;
-    doc.title = draft.title;
-    doc.styles = draft.styles ?? {};
-    doc.activeStylesheet = draft.activeStylesheet ?? null;
-    doc.bodyContentEditable = draft.bodyContentEditable;
-  }
-
-  // Apply the initial document stylesheet to the live preview.
-  const builtinFilenames = new Set(DOCUMENT_THEMES.map((t) => t.filename));
-  isUsingImportedStyles.value =
-    doc.activeStylesheet !== null &&
-    !builtinFilenames.has(doc.activeStylesheet);
-  if (isUsingImportedStyles.value) {
-    applyPreviewCss(
-      doc.activeStylesheet ? (doc.styles[doc.activeStylesheet] ?? "") : "",
-    );
-  } else {
-    if (doc.activeStylesheet) {
-      const theme = DOCUMENT_THEMES.find(
-        (t) => t.filename === doc.activeStylesheet,
-      );
-      if (theme) activeThemeId.value = theme.id;
+onMounted(async () => {
+  editor = new OphxEditor({
+    element: surface.value!, locale: lang.value, contextMenu: true,
+    mode: 'edit',
+  })
+  mountControls()
+  compact.addEventListener('change', fitPanel)
+  desktop.addEventListener('change', fitTemplates)
+  document.addEventListener('pointerdown', outsideTemplates)
+  editor.on('change', () => {
+    queueDraft()
+    clearTimeout(wordTimer)
+    wordTimer = setTimeout(updateWords, 180)
+  })
+  editor.on('modeChange', event => { mode.value = event.mode; if (!busy.value) queueDraft() })
+  editor.on('saveRequest', download)
+  try {
+    let raw: string | null = null
+    try { raw = localStorage.getItem(DRAFT_KEY) } catch { /* Private browsing. */ }
+    const draft = raw && JSON.parse(raw)
+    if (draft?.archive) {
+      const binary = atob(draft.archive.split(',')[1])
+      await editor.loadOphxBytes(Uint8Array.from(binary, ch => ch.charCodeAt(0)), draft.filename)
+      editor.setMode(draft.mode)
+    } else if (draft?.html) {
+      // Migrate HTML drafts from the previous demo.
+      editor.setContent(draft.html, draft)
+    } else {
+      choose(DOCUMENT_TEMPLATES[0])
+      return
     }
-    applyPreviewCss(themeById(activeThemeId.value).css);
+    filename.value = draft.filename || s.value.untitled
+    activeId.value = draft.id ?? null
+    protectDraft = draft.dirty ?? true
+    updateWords()
+    if (draftState.value === 'idle') draftState.value = 'saved'
+    mode.value = editor.mode
+  } catch {
+    error.value = s.value.corruptOrOld
+  } finally {
+    busy.value = false
   }
-
-  refreshDerived();
-});
-
-watch(
-  () => doc.filename,
-  () => saveDraft(),
-);
+})
 
 onBeforeUnmount(() => {
-  // destroy() also removes the built-in toolbar
-  editor?.destroy();
-  editor = null;
-});
+  compact.removeEventListener('change', fitPanel)
+  desktop.removeEventListener('change', fitTemplates)
+  clearTimeout(draftTimer)
+  document.removeEventListener('pointerdown', outsideTemplates)
+  clearTimeout(wordTimer)
+  generation++
+  unmountControls?.()
+  editor?.destroy()
+})
 </script>
 
-<style>
-.ophx-editor-surface {
-  box-shadow:
-    0 1px 2px rgba(16, 24, 40, 0.06),
-    0 8px 24px rgba(16, 24, 40, 0.08);
+<style scoped>
+.demo {
+  display: flex; flex-direction: column; height: 100dvh;
+  background: #f5f6f9; color: #242733; font: 14px/1.4 system-ui, sans-serif;
+}
+.file-bar, .heading, .notice {
+  display: flex; align-items: center; gap: 6px; border-bottom: 1px solid #dfe3ec;
+}
+.file-bar { background: white; padding: 8px 2%; gap: clamp(14px, 3vw, 42px); flex-wrap: wrap; }
+.logo, .links, .document, .actions, .switch, .file-bar button, .meta {
+  display: flex; align-items: center;
+}
+.logo { font-size: 17px; letter-spacing: -.6px; gap: 10px; }
+.logo b { display: grid; place-items: center; width: 28px; height: 28px; background: #1e88c4; color: white; border-radius: 9px; font-size: 19px; line-height: 1; }
+.logo span { color: #858999; font-weight: 500; }
+.links { gap: 10px; margin: 3px 0 0 38px; font-size: 11px; color: #52657a; }
+.links a:hover { color: #147bae; text-decoration: underline; }
+.document { flex: 1; min-width: 175px; gap: 9px; font-size: 13px; }
+.document::before { content: ''; flex: none; width: 7px; height: 7px; border-radius: 50%; background: #a0a4b0; }
+.document[data-state=saved]::before { background: #50b789; }
+.document[data-state=failed]::before { background: #be4436; }
+.name { field-sizing: content; min-width: 45px; text-overflow: ellipsis; font-weight: 650; color: #353846; }
+.document small { color: #737b8f; white-space: nowrap; font-size: 11px; }
+.actions { gap: 10px; flex-wrap: wrap; }
+.file-bar button { justify-content: center; gap: 6px; height: 36px; border-radius: 7px; padding: 0 13px; font-size: 12px; font-weight: 650; cursor: pointer; color: #515463; }
+.switch, .open { border: 1px solid #e3e6ee; }
+.switch { background: #f5f6f9; padding: 3px; border-radius: 8px; }
+.switch button { height: 28px; padding: 0 10px; color: #696e7e; border-radius: 5px; }
+.switch button[aria-pressed=true] { color: #147fbf; background: white; box-shadow: 0 1px 5px #17243b24; }
+.file-bar button:hover { color: #147fbf; }
+.file-bar .download { background: #1e88c4; color: white; box-shadow: 0 3px 8px #1e88c42e; }
+.file-bar .download:hover { background: #146b9c; color: white; }
+.file-bar button:disabled { opacity: .6; cursor: wait; }
+.meta { display: flex; justify-content: space-between; margin: 32px 2.65% 12px; color: #7a8193; font-size: 11px; position: relative; }
+.meta strong { text-transform: uppercase; letter-spacing: 1px; font-size: 10px; }
+.templates { flex: none; width: clamp(220px, 18vw, 290px); min-height: 0; border-right: 1px solid #dfe3ec; background: #f8f9fb; }
+.templates summary { display: none; }
+.notice { padding: 8px 16px; color: #a52c22; justify-content: space-between; }
+.workspace { margin: 0 2.5% 2%; border: 1px solid #e3e6ee; background: white; display: flex; flex: 1; min-height: 0; position: relative; }
+.ophx-editor-column { flex: 1; min-width: 0; }
+.workspace > .right-panel { border-top: 0; }
+#templates { display: flex; flex-direction: column; height: 100%; }
+.templates::details-content { height: 100%; }
+.heading { height: 41px; flex: none; justify-content: space-between; padding: 0 12px 0 18px; }
+.list { overflow: auto; padding: 8px; }
+.list button {
+  display: flex; align-items: flex-start; text-align: left; gap: 10px;
+  width: 100%; padding: 12px 10px; border-radius: 7px; font-weight: 550;
+}
+.list button:hover { background: #edf1f7; }
+.list button[aria-pressed=true] { background: #e4edff; color: #214da9; }
+.list small, .list p { display: block; color: #687386; font: 12px/1.45 system-ui, sans-serif; }
+.list small { margin-top: 4px; }
+.list p { margin: 14px 10px; }
+.list button > :first-child { margin-top: 2px; flex: none; }
+@media (max-width: 1150px) {
+  .file-bar { gap: 10px 24px; }
+  .actions { width: 100%; }
+  .meta { margin-block: 12px 8px; padding-left: 110px; }
+  .templates { position: absolute; left: 0; bottom: 100%; z-index: 50; width: auto; background: transparent; border: 0; }
+  .templates summary { display: block; cursor: pointer; color: #147fbf; font-size: 12px; font-weight: 600; padding: 6px 0; list-style: none; }
+  .templates summary::-webkit-details-marker { display: none; }
+  #templates { position: absolute; left: 0; top: 100%; width: min(320px, 94vw); height: auto; max-height: 60dvh;
+    background: white; border: 1px solid #dfe3ec; box-shadow: 0 8px 26px #15243b20; border-radius: 8px; }
+
+}
+@media (max-width: 1000px) {
+  .workspace > .right-panel:not([data-collapsed="true"]) {
+    grid-row: 2; position: absolute; inset: 0 0 0 auto; z-index: 20; max-width: 90vw;
+    box-shadow: -8px 0 22px #14213d14;
+  }
+}
+@media (max-width: 640px) {
+  .file-bar { gap: 8px 14px; padding: 8px; }
+  .document { flex-wrap: wrap; min-width: 120px; gap: 4px; }
+  .name { max-width: calc(100% - 12px); }
+  .document small { width: 100%; padding-left: 11px; }
+  .actions { gap: 5px; }
+  .file-bar button { padding: 0 6px; font-size: 11px; }
+  .modes { order: 4; width: 100%; }
+  .modes button { flex: 1; }
+  .meta strong { display: none; }
+  .meta { justify-content: flex-end; }
+  .templates summary { padding-inline: 8px; }
+  .workspace { margin: 0; }
+  .ophx-document-scroll :deep(.ophx-editor-surface) { padding: 18px 14px; }
+  .ophx-document-scroll :deep(h1) { font-size: 1.65rem; }
+  .ophx-document-scroll :deep(h2) { font-size: 1.25rem; }
+}
+@media print {
+  .file-bar, .meta, .templates, .right-panel, .notice { display: none !important; }
+  .demo, .workspace { display: block; height: auto; }
 }
 </style>
