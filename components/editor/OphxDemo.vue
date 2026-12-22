@@ -310,6 +310,11 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
+.ophx-document-scroll :deep(.ophx-editor-surface::selection),
+.ophx-document-scroll :deep(.ophx-editor-surface *::selection) {
+  background-color: #b4d7ff;
+}
+
 .demo {
   display: flex; flex-direction: column; height: 100dvh;
   background: #f5f6f9; color: #242733; font: 14px/1.4 system-ui, sans-serif;
